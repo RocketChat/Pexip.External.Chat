@@ -133,7 +133,7 @@ iframe.contentWindow.postMessage({
 | `rocketchat:videoconf/chat-unread` | `{ unread: boolean }` | The host's chat panel has unread messages, or no longer does. Shown here as a badge on the Chat button. |
 | `rocketchat:videoconf/mute` | `{ participantUuid: string, muted: boolean }` | Mutes or unmutes that participant's microphone. |
 | `rocketchat:videoconf/mute-video` | `{ participantUuid: string, muted: boolean }` | Mutes or unmutes that participant's camera. |
-| `rocketchat:videoconf/admit` | `{ participantUuid: string }` | Admits a participant waiting in the lobby (`isWaiting`). |
+| `rocketchat:videoconf/admit` | `{ participantUuid: string }` | Admits a participant waiting for a host (`isWaiting`): in the lobby, or at the PIN prompt. |
 | `rocketchat:videoconf/disconnect` | `{ participantUuid: string }` | Removes that participant from the conference. |
 | `rocketchat:videoconf/spotlight` | `{ participantUuid: string, active: boolean }` | Spotlights that participant, or drops the spotlight. |
 | `rocketchat:videoconf/raise-hand` | `{ participantUuid: string, raised: boolean }` | Puts that participant's hand up, or takes it down. |
@@ -151,7 +151,7 @@ yourself.
 | `rocketchat:videoconf/dial-out` | _dial parameters (see below)_ | Dials a destination into the conference via `conference.dialOut`. Replies with `dial-out-success` / `dial-out-error`. |
 | `rocketchat:videoconf/leave` | _(none)_ | Leaves the call, exactly as pressing the meeting's **Leave** button does. The answer to `select-new-host`. |
 | `rocketchat:videoconf/screen-share` | `{ allowed: boolean }` | Whether the local user may start sharing their screen. See [Restricting screen sharing](#restricting-screen-sharing). |
-| `rocketchat:videoconf/refresh-roster` | _(none)_ | Asks Infinity for the conference's participant list and publishes a `roster` built from it. Infinity never tells the plugin when somebody leaves the lobby, so the top window sends this when it learns of a change some other way. |
+| `rocketchat:videoconf/refresh-roster` | _(none)_ | Asks Infinity for the conference's participant list and publishes a `roster` built from it. Infinity never tells the plugin when somebody stops waiting, so the top window sends this when it learns of a change some other way. |
 
 None of the participant controls reply. The conference answers by *changing*, and the
 change reaches the top window as the next `roster`. A request Pexip refuses is logged
@@ -272,7 +272,7 @@ One entry of the `roster` list.
 type PluginParticipant = {
   uuid: string;
   displayName: string;
-  /** In the lobby, waiting to be admitted. */
+  /** Waiting to be admitted: in the lobby, or at the PIN prompt (Infinity's `waiting_room` or `ivr`). */
   isWaiting: boolean;
   isHost: boolean;
   /** Muted by the conference. */

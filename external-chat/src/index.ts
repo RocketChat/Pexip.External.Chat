@@ -124,6 +124,12 @@ async function dialOut(params: DialOutParams): Promise<void> {
   }
 }
 
+// Whether a participant is waiting for a host to let them in: in the lobby, or at the PIN prompt. Infinity's own
+// `isWaiting` is the lobby alone, but a host can admit somebody from either.
+function isAwaitingHost(serviceType: unknown): boolean {
+  return serviceType === 'waiting_room' || serviceType === 'ivr';
+}
+
 // A participant as the protocol describes one: what the host draws, plus the flags it has to gate its controls on.
 interface RosterEntry {
   uuid: ParticipantID;
@@ -157,7 +163,7 @@ function toRosterEntry(participant: InfinityParticipant): RosterEntry {
   return {
     uuid: participant.uuid,
     displayName: participant.displayName ?? '',
-    isWaiting: participant.isWaiting,
+    isWaiting: isAwaitingHost(participant.serviceType),
     isHost: participant.isHost,
     isMuted: participant.isMuted,
     isClientMuted: participant.isClientMuted,
@@ -202,7 +208,7 @@ function fromConferenceList(value: unknown): RosterEntry | undefined {
   return {
     uuid: participant.uuid as ParticipantID,
     displayName,
-    isWaiting: serviceType === 'waiting_room',
+    isWaiting: isAwaitingHost(serviceType),
     isHost: isChair,
     isMuted: participant.is_muted === 'YES',
     isClientMuted: participant.is_client_muted === true,
