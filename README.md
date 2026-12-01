@@ -150,6 +150,7 @@ yourself.
 | `rocketchat:videoconf/mute-all-guests` | `{ muted: boolean }` | Mutes or unmutes every guest at once. |
 | `rocketchat:videoconf/dial-out` | _dial parameters (see below)_ | Dials a destination into the conference via `conference.dialOut`. Replies with `dial-out-success` / `dial-out-error`. |
 | `rocketchat:videoconf/leave` | _(none)_ | Leaves the call, exactly as pressing the meeting's **Leave** button does. The answer to `select-new-host`. |
+| `rocketchat:videoconf/host-handover` | `{ supported: boolean }` | Whether the top window answers `select-new-host`. Until it says it does, Leave is never held back. See [Handing over before leaving](#handing-over-before-leaving). |
 | `rocketchat:videoconf/screen-share` | `{ allowed: boolean }` | Whether the local user may start sharing their screen. See [Restricting screen sharing](#restricting-screen-sharing). |
 | `rocketchat:videoconf/refresh-roster` | _(none)_ | Asks Infinity for the conference's participant list and publishes a `roster` built from it. Infinity never tells the plugin when somebody stops waiting, so the top window sends this when it learns of a change some other way. |
 
@@ -214,14 +215,28 @@ This plugin announces all of them:
 `chat` covers the toolbar button and the `toggle-chat` / `chat-state` / `chat-unread`
 exchange; `roster` and `self` are the two messages the plugin publishes; the rest each
 name the inbound action of the same name. `leave` also covers the `select-new-host` the
-plugin sends before it.
+plugin sends before it, and the `host-handover` that turns that on.
 
 ### Handing over before leaving
 
-When the local user is a host, nobody else in the call is (participants waiting in the lobby
-don't count), and at least one other participant is there, pressing the meeting's own **Leave**
-button doesn't leave. The plugin stops the press and sends `select-new-host` instead, so the top
-window can ask the user to pick a new host:
+The top window opts in by sending `host-handover` once it has seen `ready`:
+
+```js
+iframe.contentWindow.postMessage({
+  action: 'rocketchat:videoconf/host-handover',
+  supported: true,
+}, '*');
+```
+
+Until it does, Leave always goes through untouched. A top window that can't show a picker never
+answers `select-new-host`, so holding the press back there would leave the host with no way out —
+which is what happened in the mobile app, where the meeting page runs on its own with no top window
+listening.
+
+Once the top window has opted in, when the local user is a host, nobody else in the call is
+(participants waiting in the lobby don't count), and at least one other participant is there,
+pressing the meeting's own **Leave** button doesn't leave. The plugin stops the press and sends
+`select-new-host` instead, so the top window can ask the user to pick a new host:
 
 1. To hand over, the top window sends `set-role` with `role: 'host'` for the chosen participant.
 2. Whether or not anyone was promoted ("leave anyway"), it then sends `leave`. The plugin presses
