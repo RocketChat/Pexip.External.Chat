@@ -405,13 +405,18 @@ const appWindow = getAppWindow();
 // Set while the plugin itself presses Leave, so that the press it was asked for is not stopped all over again.
 let isLeaving = false;
 
+// Whether the top window can ask the user to pick a new host. Until it says, it can't: a press held back for a
+// window that never answers `select-new-host` — the mobile app, which loads the meeting page on its own — is a host
+// who cannot leave at all.
+let isHandoverSupported = false;
+
 /**
  * Leaving as the only host can end the meeting for everybody else, so the host is asked to hand over first — but only
  * when there is anybody to hand over to. Who that should be is the top window's call: it already knows how to make a
  * participant a host, and it knows the participants as people rather than as names.
  */
 function mustHandOverBeforeLeaving(): boolean {
-  if (!isSelfHost) {
+  if (!isHandoverSupported || !isSelfHost) {
     return false;
   }
 
@@ -633,6 +638,10 @@ window.addEventListener('message', (event: MessageEvent) => {
     // to leave, so the press that was held back is made now.
     case 'leave':
       leave();
+      break;
+    // Whether the top window answers `select-new-host`. A Leave pressed before it says goes through untouched.
+    case 'host-handover':
+      isHandoverSupported = data.supported === true;
       break;
     // The top window heard something about the call that Infinity never tells this page.
     case 'refresh-roster':
