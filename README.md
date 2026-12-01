@@ -133,7 +133,7 @@ iframe.contentWindow.postMessage({
 | `rocketchat:videoconf/chat-unread` | `{ unread: boolean }` | The host's chat panel has unread messages, or no longer does. Shown here as a badge on the Chat button. |
 | `rocketchat:videoconf/mute` | `{ participantUuid: string, muted: boolean }` | Mutes or unmutes that participant's microphone. |
 | `rocketchat:videoconf/mute-video` | `{ participantUuid: string, muted: boolean }` | Mutes or unmutes that participant's camera. |
-| `rocketchat:videoconf/admit` | `{ participantUuid: string }` | Admits a participant waiting for a host (`isWaiting`): in the lobby, or at the PIN prompt. |
+| `rocketchat:videoconf/admit` | `{ participantUuid: string }` | Admits a participant waiting for a host (`isWaiting`): in the lobby, or at the PIN prompt, where they are also given the guest role, without which Infinity keeps them there. |
 | `rocketchat:videoconf/disconnect` | `{ participantUuid: string }` | Removes that participant from the conference. |
 | `rocketchat:videoconf/spotlight` | `{ participantUuid: string, active: boolean }` | Spotlights that participant, or drops the spotlight. |
 | `rocketchat:videoconf/raise-hand` | `{ participantUuid: string, raised: boolean }` | Puts that participant's hand up, or takes it down. |

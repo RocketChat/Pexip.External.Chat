@@ -157,7 +157,9 @@ interface RosterEntry {
 // Everyone the conference has told us about, by uuid, with the room they are in. Activities report what changed,
 // but nobody leaving the lobby is ever one of them, so the main room is also replaced outright by the conference's
 // own list whenever the lobby may have changed — see `resyncRoster`.
-const roster = new Map<ParticipantID, { roomId: RoomID; entry: RosterEntry }>();
+// `atPinPrompt` stays here rather than in the entry: the top window only needs to know that somebody is waiting, but
+// admitting them takes more from the prompt than from the lobby — see `admit`.
+const roster = new Map<ParticipantID, { roomId: RoomID; entry: RosterEntry; atPinPrompt: boolean }>();
 
 function toRosterEntry(participant: InfinityParticipant): RosterEntry {
   return {
@@ -255,8 +257,12 @@ function resyncRoster(): void {
         }
       }
 
-      for (const entry of result.flatMap((participant) => fromConferenceList(participant) ?? [])) {
-        roster.set(entry.uuid, { roomId: 'main', entry });
+      for (const participant of result) {
+        const entry = fromConferenceList(participant);
+        if (entry !== undefined) {
+          const atPinPrompt = (participant as { service_type?: unknown }).service_type === 'ivr';
+          roster.set(entry.uuid, { roomId: 'main', entry, atPinPrompt });
+        }
       }
 
       publishRoster();
@@ -284,6 +290,20 @@ function request(name: string, call: Promise<unknown>): void {
   void call.catch((error: unknown) => {
     console.error(`plugin: external-chat ${name} failed`, error);
   });
+}
+
+/**
+ * Lets somebody in who is waiting for a host. From the lobby that is all it takes, but somebody at the PIN prompt
+ * has no role yet — they never entered a PIN that would have given them one — and Infinity keeps them there until
+ * they get one. They come in as a guest, as Infinity's own participant list lets them in; a host can promote them
+ * once they are in.
+ */
+function admit(participantUuid: ParticipantID): void {
+  request('admit', plugin.conference.admit({ participantUuid }));
+
+  if (roster.get(participantUuid)?.atPinPrompt === true) {
+    request('admit', plugin.conference.setRole({ participantUuid, role: 'guest' }));
+  }
 }
 
 chatButton.onClick.add(() => {
@@ -350,7 +370,11 @@ plugin.events.participantsActivities.add((activities) => {
     if (activity.type === ParticipantActivities.Leave) {
       roster.delete(activity.participant.uuid);
     } else {
-      roster.set(activity.participant.uuid, { roomId, entry: toRosterEntry(activity.participant) });
+      roster.set(activity.participant.uuid, {
+        roomId,
+        entry: toRosterEntry(activity.participant),
+        atPinPrompt: activity.participant.serviceType === 'ivr',
+      });
     }
   }
 
@@ -558,9 +582,7 @@ window.addEventListener('message', (event: MessageEvent) => {
       }));
       break;
     case 'admit':
-      request(action, plugin.conference.admit({
-        participantUuid: data.participantUuid,
-      }));
+      admit(data.participantUuid as ParticipantID);
       break;
     case 'disconnect':
       request(action, plugin.conference.disconnect({
